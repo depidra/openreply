@@ -119,31 +119,78 @@ export const DEFAULT_TR_PRESETS: CampaignPresetInput[] = [
     linkButtonLabel: "WhatsApp'tan Yazın",
   },
   {
-    label: "✨ Genel Hızlı Bilgi (Tüm Reels'ler)",
-    subtitle: "FİYAT / BİLGİ yorumlarına 3 farklı {username} yanıtı + WhatsApp",
-    campaignName: "Genel Bilgi & Fiyat Karşılama",
+    label: "🌙 Galata Kulesi Fotoğraflı (300 TL + Takip Şartı)",
+    subtitle: "GALATA kelimesine 3 yorum yanıtı + karşılama DM + takip şartı + 45 dk hatırlatma + WhatsApp",
+    campaignName: "Galata Kulesi Fotoğraflı Gösteri (GALATA)",
     triggerScope: "any",
-    keywords: "FİYAT, FIYAT, BİLGİ, BILGI",
-    dmTriggerEnabled: false,
+    keywords: "GALATA, galata, GALATA KULESİ",
+    dmTriggerEnabled: true,
     publicReplyEnabled: true,
     publicReplyMessages: [
-      "Merhaba @{username} ✨ Detaylı bilgileri DM kutunuza gönderdik, mesaj isteklerinizi kontrol edebilirsiniz!",
-      "Selam @{username} 👋 Tüm paket ve fiyat bilgilerimizi DM'den ilettik ✨",
-      "@{username} merhaba ✨ Detayları DM'den paylaştık, aklınıza takılan her şeyi oradan sorabilirsiniz!",
+      "Merhaba @{username} 🌙 Galata Kulesi fotoğraflı gösteri fiyat ve detaylarını DM kutunuza gönderdik, mesaj isteklerinizi kontrol edebilirsiniz ✨",
+      "Selam @{username} ✨ Galata Kulesi gösteri detaylarını DM'den ilettik, inceleyebilirsiniz 🌙",
+      "@{username} merhaba 🌙 Galata Kulesi fotoğraflı gösteri bilgimizi DM kutunuza bıraktık, sorunuz olursa oradan yazabilirsiniz ✨",
+    ],
+    openingDmEnabled: true,
+    openingDmMessage:
+      "Merhaba {username} 👋 Galata Kulesi Fotoğraflı Gösteri fiyat ve detaylarını görmek için aşağıdaki butona dokunmanız yeterli 🌙✨",
+    openingDmButtonLabel: "Fiyatı Gör",
+    requireFollow: true,
+    followPromptMessage:
+      "Merhaba {username} ✨ Fiyat bilgisini görebilmek için önce @havaifisekzamani hesabımızı takip etmeniz gerekiyor. Takip ettikten sonra aşağıdaki butona dokunun, bilgi anında gelsin 🌙",
+    followPromptButtonLabel: "Takip Ediyorum",
+    followUpEnabled: true,
+    followUpMessage:
+      "Merhaba {username} ✨ Galata Kulesi fotoğraflı gösterimizle ilgili aklınıza takılan bir soru varsa veya fotoğrafınızı iletmek isterseniz buradan ya da WhatsApp'tan yazabilirsiniz 🌙",
+    followUpDelayMinutes: 45,
+    dmMessage: `Merhaba {username} 👋
+
+🌙✨ Galata Kulesi Fotoğraflı Gösteri ✨🌙
+
+Fiyat: 300 TL
+
+📸 Fotoğrafınız Galata Kulesi’ne yansıtılır
+🎶 Romantik müzik eşliğinde büyüleyici bir an
+
+ℹ️ Gösteriler dijital olarak hazırlanmaktadır.
+
+💬 Detaylı bilgi ve sipariş için aşağıdaki butondan WhatsApp'a yazabilirsiniz!`,
+    whatsappUrl:
+      "https://wa.me/905521737055?text=Merhaba%2C%20Galata%20Kulesi%20Foto%C4%9Frafl%C4%B1%20G%C3%B6steri%20(300%20TL)%20i%C3%A7in%20detayl%C4%B1%20bilgi%20ve%20sipari%C5%9F%20almak%20istiyorum.",
+    linkButtonLabel: "WhatsApp'tan Yazın",
+  },
+  {
+    label: "💬 Fiyat Soranlar (3 Seçenekli Menü)",
+    subtitle: "FİYAT / BİLGİ yazanlara 3 hizmet seçeneği (LAZER / FİŞEK / GALATA) + WhatsApp",
+    campaignName: "Fiyat & Hizmet Seçimi (FİYAT)",
+    triggerScope: "any",
+    keywords: "FİYAT, FIYAT, NE KADAR, ÜCRET, UCRET, BİLGİ, BILGI",
+    dmTriggerEnabled: true,
+    publicReplyEnabled: true,
+    publicReplyMessages: [
+      "Merhaba @{username} ✨ Hizmet ve fiyat seçeneklerimizi DM kutunuza gönderdik, mesaj isteklerinizi kontrol edebilirsiniz!",
+      "Selam @{username} 👋 Tüm gösteri ve fiyat seçeneklerimizi DM'den ilettik ✨",
+      "@{username} merhaba ✨ Fiyat bilgisi için DM kutunuzu kontrol edebilirsiniz, hemen yardımcı olalım!",
     ],
     openingDmEnabled: false,
     openingDmMessage: "",
-    openingDmButtonLabel: "Detayları Gör",
+    openingDmButtonLabel: "Seçenekleri Gör",
     requireFollow: false,
     followPromptMessage: "",
     followPromptButtonLabel: "Takip Ediyorum",
     followUpEnabled: false,
     followUpMessage: "",
     followUpDelayMinutes: 45,
-    dmMessage:
-      "Merhaba {username} 👋 İlginiz için teşekkür ederiz! Hangi gösterimizle ilgileniyorsunuz?\n\n🔴 Boğaz Köprüsü Lazer Gösterisi için: LAZER\n🎆 Kişiye Özel Havai Fişek için: FİŞEK\n\nyazabilir ya da doğrudan aşağıdaki butondan WhatsApp'a yazabilirsiniz ✨",
+    dmMessage: `Merhaba {username}, nasılsınız? 👋✨
+Hangi hizmetimiz için fiyat bilgisi almak istersiniz?
+
+1️⃣ 🔴 Boğaz Köprüsü Lazer Gösterisi → LAZER yazın
+2️⃣ 🎆 Kişiye Özel Havai Fişek → FİŞEK yazın
+3️⃣ 🌙 Galata Kulesi Fotoğraflı Gösteri → GALATA yazın
+
+İstediğiniz hizmetin adını buraya yazmanız yeterli, fiyat listesi anında iletilir! Dilerseniz doğrudan WhatsApp'tan da yazabilirsiniz 💬`,
     whatsappUrl:
-      "https://wa.me/905521737055?text=Merhaba%2C%20g%C3%B6sterileriniz%20hakk%C4%B1nda%20detayl%C4%B1%20bilgi%20almak%20istiyorum.",
+      "https://wa.me/905521737055?text=Merhaba%2C%20g%C3%B6sterileriniz%20ve%20fiyatlar%C4%B1n%C4%B1z%20hakk%C4%B1nda%20detayl%C4%B1%20bilgi%20almak%20istiyorum.",
     linkButtonLabel: "WhatsApp'tan Yazın",
   },
 ];
