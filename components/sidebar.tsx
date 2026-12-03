@@ -12,17 +12,27 @@ import Link from "next/link";
 import Image from "next/image";
 import { zernioLink } from "@/lib/zernio-links";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
 const navItems = [
   { label: "Dashboard", href: "/dashboard" },
   { label: "Overview", href: "/overview" },
   { label: "Inbox", href: "/inbox" },
   { label: "Campaigns", href: "/campaigns" },
+  { label: "Şablonlarım", href: "/presets", rawLabel: true },
   { label: "DM Logs", href: "/logs" },
   { label: "Settings", href: "/settings" },
   { label: "API & MCP", href: "/integrations" },
   { label: "Diagnostics", href: "/diagnostics" },
 ] as const;
+
+interface SidebarAccount {
+  id: string;
+  username: string;
+}
+
+export const ACTIVE_ACCOUNT_STORAGE_KEY = "openreply:active-account";
+export const ACTIVE_ACCOUNT_EVENT = "openreply:account-change";
 
 interface SidebarProps {
   isOpen: boolean;
@@ -37,6 +47,37 @@ export default function Sidebar({
 }: SidebarProps) {
   const { t } = useI18n();
   const pathname = usePathname();
+  const [accounts, setAccounts] = useState<SidebarAccount[]>([]);
+  const [activeAccountId, setActiveAccountId] = useState<string>("all");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(ACTIVE_ACCOUNT_STORAGE_KEY);
+      if (saved) setActiveAccountId(saved);
+    } catch {
+      // ignore
+    }
+    fetch("/api/dashboard/stats")
+      .then((res) => res.json())
+      .then((payload) => {
+        if (payload.success && Array.isArray(payload.data?.instagramAccounts)) {
+          setAccounts(payload.data.instagramAccounts);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  function handleAccountSwitch(nextId: string) {
+    setActiveAccountId(nextId);
+    try {
+      window.localStorage.setItem(ACTIVE_ACCOUNT_STORAGE_KEY, nextId);
+      window.dispatchEvent(
+        new CustomEvent(ACTIVE_ACCOUNT_EVENT, { detail: nextId })
+      );
+    } catch {
+      // ignore
+    }
+  }
 
   return (
     <>
@@ -65,12 +106,40 @@ export default function Sidebar({
           <Link href="/dashboard" className="text-base font-semibold">
             OpenReply
           </Link>
+          <div className="mt-3 space-y-1.5">
+            <label className="block text-[11px] font-medium text-muted">
+              Aktif Instagram Hesabı
+            </label>
+            <select
+              value={activeAccountId}
+              onChange={(e) => handleAccountSwitch(e.target.value)}
+              className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground focus:border-accent focus:outline-none"
+            >
+              <option value="all">
+                Tüm Hesaplar ({accounts.length})
+              </option>
+              {accounts.map((acc) => (
+                <option key={acc.id} value={acc.id}>
+                  @{acc.username}
+                </option>
+              ))}
+            </select>
+            <Link
+              href="/settings"
+              onClick={onClose}
+              className="inline-block text-[11px] text-accent hover:underline"
+            >
+              + Yeni Instagram Hesabı Bağla
+            </Link>
+          </div>
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
             const isActive =
               pathname === item.href || pathname.startsWith(item.href + "/");
+            const displayLabel =
+              item.href === "/presets" ? "Şablonlarım" : t(item.label);
             return (
               <Link
                 key={item.href}
@@ -86,7 +155,7 @@ export default function Sidebar({
                   }
                 `}
               >
-                {t(item.label)}
+                {displayLabel}
               </Link>
             );
           })}

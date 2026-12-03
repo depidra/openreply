@@ -37,9 +37,11 @@ export function buildDuplicateName(name: string): string {
 export async function duplicateCampaign({
   automationId,
   workspaceId,
+  targetInstagramAccountId,
 }: {
   automationId: string;
   workspaceId: string;
+  targetInstagramAccountId?: string | null;
 }) {
   const source = await prisma.automation.findFirst({
     where: { id: automationId, workspaceId },
@@ -47,6 +49,22 @@ export async function duplicateCampaign({
   });
 
   if (!source) return null;
+
+  let resolvedAccountId = source.instagramAccountId;
+  let crossAccount = false;
+
+  if (
+    targetInstagramAccountId &&
+    targetInstagramAccountId !== source.instagramAccountId
+  ) {
+    const targetAccount = await prisma.instagramAccount.findFirst({
+      where: { id: targetInstagramAccountId, workspaceId },
+      select: { id: true },
+    });
+    if (!targetAccount) return null;
+    resolvedAccountId = targetAccount.id;
+    crossAccount = true;
+  }
 
   // Every setting on the row carries over. The links are recreated rather than
   // spread, since they are rows of their own.
@@ -62,6 +80,10 @@ export async function duplicateCampaign({
       id: undefined,
       createdAt: undefined,
       updatedAt: undefined,
+      instagramAccountId: resolvedAccountId,
+      postId: crossAccount ? null : settings.postId,
+      postUrl: crossAccount ? null : settings.postUrl,
+      matchAnyPost: crossAccount && settings.postId ? true : settings.matchAnyPost,
       name: buildDuplicateName(settings.name),
       isActive: false,
       reportShareSlug: generateReportShareSlug(),

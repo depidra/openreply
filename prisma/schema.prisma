@@ -86,6 +86,7 @@ model Workspace {
   webhookEvents     WebhookEvent[]
   operationalEvents OperationalEvent[]
   serviceKeys       ServiceKey[]
+  campaignPresets   CampaignPreset[]
 
   @@index([ownerId])
 }
@@ -186,6 +187,37 @@ model FollowerSnapshot {
 
   @@unique([instagramAccountId, date])
   @@index([instagramAccountId, date])
+}
+
+model CampaignPreset {
+  id                      String   @id @default(cuid())
+  workspaceId             String
+  label                   String
+  subtitle                String   @default("")
+  campaignName            String
+  triggerScope            String   @default("any")
+  keywords                String   @default("")
+  dmTriggerEnabled        Boolean  @default(true)
+  publicReplyEnabled      Boolean  @default(true)
+  publicReplyMessages     String[] @default([])
+  openingDmEnabled        Boolean  @default(true)
+  openingDmMessage        String   @default("")
+  openingDmButtonLabel    String   @default("Fiyat Listesini Gör")
+  requireFollow           Boolean  @default(true)
+  followPromptMessage     String   @default("")
+  followPromptButtonLabel String   @default("Takip Ediyorum")
+  followUpEnabled         Boolean  @default(true)
+  followUpMessage         String   @default("")
+  followUpDelayMinutes    Int      @default(45)
+  dmMessage               String
+  whatsappUrl             String   @default("")
+  linkButtonLabel         String   @default("WhatsApp'tan Yazın")
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
 }
 
 model Automation {

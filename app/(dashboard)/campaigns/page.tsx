@@ -11,6 +11,10 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AccountSelect, { type AccountOption } from "@/components/account-select";
+import {
+  ACTIVE_ACCOUNT_EVENT,
+  ACTIVE_ACCOUNT_STORAGE_KEY,
+} from "@/components/sidebar";
 import { readCache, writeCache } from "@/lib/client-cache";
 
 interface Campaign {
@@ -107,12 +111,28 @@ export default function CampaignsPage() {
   }, [selectedAccountId]);
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(ACTIVE_ACCOUNT_STORAGE_KEY);
+      if (saved) setSelectedAccountId(saved);
+    } catch {
+      // ignore
+    }
+    const onAccountChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<string>).detail;
+      if (detail) setSelectedAccountId(detail);
+    };
+    window.addEventListener(ACTIVE_ACCOUNT_EVENT, onAccountChange);
+
     fetch("/api/dashboard/stats")
       .then((res) => res.json())
       .then((payload) => {
         if (payload.success) setAccounts(payload.data.instagramAccounts ?? []);
       })
       .catch(console.error);
+
+    return () => {
+      window.removeEventListener(ACTIVE_ACCOUNT_EVENT, onAccountChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -242,10 +262,17 @@ export default function CampaignsPage() {
   // The copy is made server-side from the stored campaign, so settings this
   // list never loads (the DM trigger, the follow-up, the link button label)
   // still come along.
-  async function duplicateAutomation(id: string) {
+  async function duplicateAutomation(
+    id: string,
+    targetInstagramAccountId?: string
+  ) {
     setMenuOpenId(null);
     try {
-      const res = await fetch(`/api/automations/duplicate?id=${id}`, {
+      const params = new URLSearchParams({ id });
+      if (targetInstagramAccountId) {
+        params.set("targetInstagramAccountId", targetInstagramAccountId);
+      }
+      const res = await fetch(`/api/automations/duplicate?${params}`, {
         method: "POST",
       });
       const data = await res.json();
@@ -551,19 +578,32 @@ export default function CampaignsPage() {
                         className="fixed inset-0 z-10"
                         onClick={() => setMenuOpenId(null)}
                       />
-                      <div className="absolute right-0 z-20 mt-1 w-36 overflow-hidden rounded-lg border border-border bg-surface shadow-lg">
+                      <div className="absolute right-0 z-20 mt-1 w-52 overflow-hidden rounded-lg border border-border bg-surface shadow-lg">
                         <button
                           onClick={() => void duplicateAutomation(auto.id)}
                           className="block w-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
                         >
                           {t("Duplicate")}
                         </button>
+                        {accounts
+                          .filter((acc) => acc.id !== auto.instagramAccountId)
+                          .map((acc) => (
+                            <button
+                              key={acc.id}
+                              onClick={() =>
+                                void duplicateAutomation(auto.id, acc.id)
+                              }
+                              className="block w-full border-t border-border/50 px-3 py-2 text-left text-xs text-foreground hover:bg-surface-hover"
+                            >
+                              Diğer Hesaba Kopyala (@{acc.username})
+                            </button>
+                          ))}
                         <button
                           onClick={() => {
                             setMenuOpenId(null);
                             void deleteAutomation(auto.id);
                           }}
-                          className="block w-full px-3 py-2 text-left text-sm text-error hover:bg-surface-hover"
+                          className="block w-full border-t border-border/50 px-3 py-2 text-left text-sm text-error hover:bg-surface-hover"
                         >
                           {t("Delete")}
                         </button>

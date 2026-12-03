@@ -29,9 +29,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const targetInstagramAccountId = request.nextUrl.searchParams.get(
+    "targetInstagramAccountId"
+  );
+
   const duplicate = await duplicateCampaign({
     automationId,
     workspaceId: context.workspaceId,
+    targetInstagramAccountId,
   });
 
   if (!duplicate) {

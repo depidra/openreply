@@ -2,6 +2,7 @@ import { createDMWorker } from "@/lib/queue/dm-worker";
 import { recordWorkerHeartbeat } from "@/lib/ops/worker-health";
 import { reconcileComments } from "@/lib/polling/comment-reconciler";
 import { attachPendingNextReels } from "@/lib/automation/attach-next-reel";
+import { maybeSendScheduledDailySummary } from "@/lib/reports/daily-summary";
 import http from "node:http";
 import os from "node:os";
 
@@ -65,10 +66,19 @@ async function poll() {
 setTimeout(() => void poll(), 10_000);
 const pollTimer = setInterval(() => void poll(), POLL_INTERVAL_MS);
 
+// Check once per minute for the 23:00 Europe/Istanbul daily summary email.
+const dailySummaryTimer = setInterval(() => {
+  void maybeSendScheduledDailySummary().catch((error) => {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.error("[Daily Summary] Failed:", message);
+  });
+}, 60_000);
+
 async function shutdown(signal: string) {
   console.log(`[DM Worker] ${signal} received, closing worker`);
   clearInterval(heartbeatTimer);
   clearInterval(pollTimer);
+  clearInterval(dailySummaryTimer);
   healthServer?.close();
   await worker.close();
   process.exit(0);
