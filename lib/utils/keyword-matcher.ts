@@ -149,10 +149,48 @@ export function foldDiacritics(text: string): string {
       continue;
     }
     baseIsLatin = /\p{Script=Latin}/u.test(char);
-    out += char;
+    // Fold Turkish dotless ı (U+0131) to ASCII i so "fışek" / "fıyat" match
+    // "fişek" / "fiyat" reliably alongside NFD diacritic folding.
+    out += char === "ı" ? "i" : char;
   }
 
   return out.normalize("NFC");
+}
+
+const DEFAULT_BLOCKED_COMMENT_TERMS = [
+  "yapay zeka",
+  "yapayzeka",
+  "dolandirici",
+  "dolandiricilik",
+  "sahte",
+  "sahtekar",
+  "fake",
+  "yalan",
+  "yalanci",
+  "montaj",
+  "photoshop",
+  "scam",
+  "pahali",
+  "kazik",
+  "cakma",
+  "uckagit",
+  "bot hesap",
+];
+
+/**
+ * Returns the matched negative/spam term if a comment should be ignored by
+ * auto-replies (e.g. "yapay zeka", "dolandırıcı", "sahte"). Extra terms can be
+ * appended via COMMENT_BLACKLIST_KEYWORDS (comma-separated).
+ */
+export function findBlockedCommentTerm(commentText: string): string | null {
+  if (!commentText) return null;
+  const extra = (process.env.COMMENT_BLACKLIST_KEYWORDS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const terms = [...DEFAULT_BLOCKED_COMMENT_TERMS, ...extra];
+  const result = matchKeywords(commentText, terms, true);
+  return result.matched ? result.matchedKeyword : null;
 }
 
 /**

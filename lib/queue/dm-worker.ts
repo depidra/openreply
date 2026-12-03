@@ -29,17 +29,23 @@ import {
   sendCommentReply,
   sendDirectMessage,
   sendDirectMessageWithButton,
+  sendDirectMessageWithButtons,
   sendDirectMessageWithLinkButton,
   sendPrivateReply,
   sendPrivateReplyWithButton,
+  sendPrivateReplyWithButtons,
   sendPrivateReplyWithLinkButton,
+  type PostbackButton,
 } from "@/lib/instagram/provider";
 import {
   createInstagramContext,
   hasInstagramCredentials,
   type InstagramContext,
 } from "@/lib/instagram/provider";
-import { matchKeywords } from "@/lib/utils/keyword-matcher";
+import {
+  findBlockedCommentTerm,
+  matchKeywords,
+} from "@/lib/utils/keyword-matcher";
 import {
   ACCOUNT_BLOCK_PAUSE_MS,
   pauseDMSends,
@@ -75,6 +81,21 @@ const USER_DM_COOLDOWN_MS =
   Number.isFinite(USER_DM_COOLDOWN_HOURS) && USER_DM_COOLDOWN_HOURS > 0
     ? USER_DM_COOLDOWN_HOURS * 60 * 60 * 1000
     : 0;
+
+function parseMenuButtons(raw: unknown): PostbackButton[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (item): item is PostbackButton =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        typeof (item as PostbackButton).title === "string" &&
+        typeof (item as PostbackButton).payload === "string" &&
+        (item as PostbackButton).title.trim().length > 0 &&
+        (item as PostbackButton).payload.trim().length > 0
+    )
+    .slice(0, 3);
+}
 
 async function hasRecentCampaignDm(
   automationId: string,
@@ -478,6 +499,36 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
       continue;
     }
 
+    const blockedTerm = findBlockedCommentTerm(commentText);
+    if (blockedTerm) {
+      await prisma.dmLog.upsert({
+        where: {
+          automationId_commentId: {
+            automationId: automation.id,
+            commentId,
+          },
+        },
+        create: {
+          workspaceId: automation.workspaceId,
+          automationId: automation.id,
+          instagramAccountId: automation.instagramAccountId,
+          commenterId,
+          commenterName,
+          commentText,
+          commentId,
+          mediaId,
+          matchedKeyword: matchResult.matchedKeyword,
+          status: "SKIPPED_DEDUP",
+          errorMessage: `Olumsuz kelime filtresi engelledi: "${blockedTerm}"`,
+        },
+        update: {
+          status: "SKIPPED_DEDUP",
+          errorMessage: `Olumsuz kelime filtresi engelledi: "${blockedTerm}"`,
+        },
+      });
+      continue;
+    }
+
     const existingLog = await prisma.dmLog.findUnique({
       where: {
         automationId_commentId: {
@@ -800,8 +851,22 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
       continue;
     }
     let delivered = false;
+    const menuButtons = parseMenuButtons(automation.menuButtons);
     try {
-      if (useOpeningDm) {
+      if (menuButtons.length > 0) {
+        const menuText = renderMessageWithoutLink({
+          message: automation.dmMessage,
+          commenterName,
+        });
+        await sendPrivateReplyWithButtons({
+          context: accessToken,
+          instagramAccountId: automation.instagramAccount.instagramId,
+          commentId: commentId,
+          text: menuText,
+          buttons: menuButtons,
+          postId: mediaId,
+        });
+      } else if (useOpeningDm) {
         const openingText = renderMessageWithTracking({
           message: automation.openingDmMessage as string,
           commenterName,
@@ -1762,8 +1827,21 @@ async function processMessage(job: Job<ProcessMessageJob>): Promise<void> {
       continue;
     }
 
+    const inboundMenuButtons = parseMenuButtons(automation.menuButtons);
     try {
-      if (sendFollowPrompt) {
+      if (inboundMenuButtons.length > 0) {
+        const menuText = renderMessageWithoutLink({
+          message: automation.dmMessage,
+          commenterName,
+        });
+        await sendDirectMessageWithButtons({
+          context: accessToken,
+          instagramAccountId: automation.instagramAccount.instagramId,
+          userId: senderId,
+          text: menuText,
+          buttons: inboundMenuButtons,
+        });
+      } else if (sendFollowPrompt) {
         const promptText = renderMessageWithoutLink({
           message:
             automation.followPromptMessage ||

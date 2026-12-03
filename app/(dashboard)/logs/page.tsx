@@ -23,6 +23,8 @@ type FollowStateValue =
   | "NOT_FOLLOWING"
   | "UNKNOWN";
 
+type CrmStatusValue = "NEW" | "CONTACTED" | "ORDERED" | "CANCELLED";
+
 interface DmLog {
   id: string;
   commenterId: string;
@@ -31,6 +33,7 @@ interface DmLog {
   mediaId: string | null;
   status: string;
   followState: Exclude<FollowStateValue, "ALL">;
+  crmStatus: CrmStatusValue;
   errorMessage: string | null;
   createdAt: string;
   automation: { name: string; keywords: string[]; postUrl?: string | null };
@@ -248,6 +251,67 @@ export default function LogsPage() {
     setPage(1);
   }
 
+  async function handleCrmChange(logId: string, nextStatus: CrmStatusValue) {
+    setLogs((prev) =>
+      prev.map((row) =>
+        row.id === logId ? { ...row, crmStatus: nextStatus } : row
+      )
+    );
+    try {
+      await fetch("/api/logs", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: logId, crmStatus: nextStatus }),
+      });
+    } catch (err) {
+      console.error("Failed to update CRM status:", err);
+    }
+  }
+
+  function exportCsv() {
+    const headers = [
+      "Kullanıcı Adı",
+      "Yorum",
+      "Kampanya",
+      "Takip Durumu",
+      "Sipariş (CRM)",
+      "Durum",
+      "Tarih",
+    ];
+    const followLabels: Record<DmLog["followState"], string> = {
+      CONVERTED_FROM_DM: "DM'den Takip Etti",
+      ALREADY_FOLLOWING: "Takip Ediyor",
+      NOT_FOLLOWING: "Takip Etmiyor",
+      UNKNOWN: "-",
+    };
+    const crmLabels: Record<CrmStatusValue, string> = {
+      NEW: "Yeni",
+      CONTACTED: "Görüşülüyor",
+      ORDERED: "Sipariş Verdi",
+      CANCELLED: "İptal",
+    };
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const rows = logs.map((l) => [
+      `@${l.commenterName ?? l.commenterId}`,
+      l.commentText,
+      l.automation.name,
+      followLabels[l.followState] ?? "-",
+      crmLabels[l.crmStatus ?? "NEW"] ?? "Yeni",
+      l.status,
+      new Date(l.createdAt).toLocaleString("tr-TR"),
+    ]);
+    const csv =
+      "\uFEFF" +
+      [headers, ...rows].map((r) => r.map(esc).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `openreply-musteriler-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-6">
       {/* Follower Funnel Summary Cards */}
@@ -442,6 +506,15 @@ export default function LogsPage() {
               placeholder="@kullaniciadi veya yorum ara..."
               className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
             />
+
+            <button
+              type="button"
+              onClick={exportCsv}
+              disabled={logs.length === 0}
+              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-surface-hover disabled:opacity-40"
+            >
+              📥 Excel / CSV İndir
+            </button>
           </div>
         </div>
 
@@ -484,6 +557,7 @@ export default function LogsPage() {
                 <th className="px-4 py-4 text-xs font-semibold text-muted uppercase tracking-wider sm:px-6">{t("Comment")}</th>
                 <th className="px-4 py-4 text-xs font-semibold text-muted uppercase tracking-wider sm:px-6">{t("Campaign")}</th>
                 <th className="px-4 py-4 text-xs font-semibold text-muted uppercase tracking-wider sm:px-6">Takip Durumu</th>
+                <th className="px-4 py-4 text-xs font-semibold text-muted uppercase tracking-wider sm:px-6">Sipariş (CRM)</th>
                 <th className="px-4 py-4 text-xs font-semibold text-muted uppercase tracking-wider sm:px-6">{t("Status")}</th>
                 <th className="px-4 py-4 text-xs font-semibold text-muted uppercase tracking-wider sm:px-6">{t("Time")}</th>
               </tr>
@@ -493,7 +567,7 @@ export default function LogsPage() {
                 <>
                   {[...Array(5)].map((_, i) => (
                     <tr key={i}>
-                      <td colSpan={6} className="px-4 py-4 sm:px-6">
+                      <td colSpan={7} className="px-4 py-4 sm:px-6">
                         <div className="h-4 bg-surface-hover rounded" />
                       </td>
                     </tr>
@@ -502,7 +576,7 @@ export default function LogsPage() {
               )}
               {!loading && logs.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-muted sm:px-6">
+                  <td colSpan={7} className="px-4 py-12 text-center text-muted sm:px-6">
                     {t("No logs found")}
                   </td>
                 </tr>
@@ -523,6 +597,23 @@ export default function LogsPage() {
                     </td>
                     <td className="px-4 py-4 sm:px-6">
                       <FollowBadge state={log.followState} />
+                    </td>
+                    <td className="px-4 py-4 sm:px-6">
+                      <select
+                        value={log.crmStatus ?? "NEW"}
+                        onChange={(e) =>
+                          void handleCrmChange(
+                            log.id,
+                            e.target.value as CrmStatusValue
+                          )
+                        }
+                        className="rounded border border-border bg-background px-2 py-1 text-xs text-foreground"
+                      >
+                        <option value="NEW">🆕 Yeni</option>
+                        <option value="CONTACTED">💬 Görüşülüyor</option>
+                        <option value="ORDERED">💰 Sipariş Verdi</option>
+                        <option value="CANCELLED">❌ İptal</option>
+                      </select>
                     </td>
                     <td className="px-4 py-4 sm:px-6">
                       <StatusBadge status={log.status} />

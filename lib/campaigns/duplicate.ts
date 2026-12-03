@@ -1,3 +1,4 @@
+import { Prisma } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/db/client";
 import { generateReportShareSlug } from "@/lib/reports/share";
 import { TRACKED_LINK_ORDER } from "@/lib/tracking/link-order";
@@ -81,6 +82,8 @@ export async function duplicateCampaign({
       createdAt: undefined,
       updatedAt: undefined,
       instagramAccountId: resolvedAccountId,
+      menuButtons:
+        settings.menuButtons === null ? Prisma.JsonNull : settings.menuButtons,
       postId: crossAccount ? null : settings.postId,
       postUrl: crossAccount ? null : settings.postUrl,
       matchAnyPost: crossAccount && settings.postId ? true : settings.matchAnyPost,

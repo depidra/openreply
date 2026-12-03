@@ -163,6 +163,86 @@ export async function sendDirectMessageWithButton({
   });
 }
 
+export interface PostbackButton {
+  title: string;
+  payload: string;
+}
+
+export async function sendPrivateReplyWithButtons({
+  context,
+  instagramAccountId,
+  commentId,
+  text,
+  buttons,
+  postId,
+}: {
+  context: InstagramContext;
+  instagramAccountId: string;
+  commentId: string;
+  text: string;
+  buttons: PostbackButton[];
+  postId?: string;
+}) {
+  const capped = buttons.slice(0, 3);
+  if (context.provider === "META") {
+    return meta.sendPrivateReplyWithButton(
+      context,
+      instagramAccountId,
+      commentId,
+      text,
+      capped[0]?.title ?? "Seç",
+      capped[0]?.payload ?? ""
+    );
+  }
+  return sendZernioMessage({
+    context,
+    commentId,
+    postId,
+    text,
+    buttons: capped.map((b) => ({
+      type: "postback" as const,
+      title: b.title.slice(0, 20),
+      payload: b.payload,
+    })),
+  });
+}
+
+export async function sendDirectMessageWithButtons({
+  context,
+  instagramAccountId,
+  userId,
+  text,
+  buttons,
+}: {
+  context: InstagramContext;
+  instagramAccountId: string;
+  userId: string;
+  text: string;
+  buttons: PostbackButton[];
+}) {
+  const capped = buttons.slice(0, 3);
+  if (context.provider === "META") {
+    return meta.sendDirectMessageWithButton(
+      context,
+      instagramAccountId,
+      userId,
+      text,
+      capped[0]?.title ?? "Seç",
+      capped[0]?.payload ?? ""
+    );
+  }
+  return sendZernioMessage({
+    context,
+    recipientId: userId,
+    text,
+    buttons: capped.map((b) => ({
+      type: "postback" as const,
+      title: b.title.slice(0, 20),
+      payload: b.payload,
+    })),
+  });
+}
+
 export async function sendPrivateReplyWithLinkButton({
   context,
   instagramAccountId,

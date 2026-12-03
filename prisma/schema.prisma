@@ -241,6 +241,7 @@ model Automation {
   openingDmEnabled     Boolean @default(false)
   openingDmMessage     String?
   openingDmButtonLabel String?
+  menuButtons          Json?
   linkButtonLabel      String?
   requireFollow           Boolean @default(false)
   followPromptMessage     String?
@@ -286,6 +287,7 @@ model DmLog {
   matchedKeyword String?
   status        DmStatus @default(PENDING)
   followState   FollowState @default(UNKNOWN)
+  crmStatus     CrmStatus @default(NEW)
   attempts      Int      @default(0)
   dmSentAt      DateTime?
   errorMessage  String?
@@ -422,6 +424,13 @@ enum WorkspaceInvitationStatus {
   ACCEPTED
   REVOKED
   EXPIRED
+}
+
+enum CrmStatus {
+  NEW
+  CONTACTED
+  ORDERED
+  CANCELLED
 }
 
 enum FollowState {

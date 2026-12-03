@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentWorkspaceId } from "@/lib/auth";
 import { prisma } from "@/lib/db/client";
-import { DmStatus, FollowState, Prisma } from "@/app/generated/prisma/client";
+import { DmStatus, FollowState, CrmStatus, Prisma } from "@/app/generated/prisma/client";
 
 function getRangeStart(range: string | null): Date | null {
   const now = new Date();
@@ -257,4 +257,52 @@ export async function GET(request: NextRequest) {
       },
     },
   });
+}
+
+export async function PATCH(request: NextRequest) {
+  const workspaceId = await getCurrentWorkspaceId();
+  if (!workspaceId) {
+    return NextResponse.json(
+      { success: false, error: "Unauthorized" },
+      { status: 401 }
+    );
+  }
+
+  const body = (await request.json().catch(() => null)) as {
+    id?: string;
+    crmStatus?: string;
+  } | null;
+
+  if (
+    !body?.id ||
+    !body.crmStatus ||
+    !Object.values(CrmStatus).includes(body.crmStatus as CrmStatus)
+  ) {
+    return NextResponse.json(
+      { success: false, error: "Invalid CRM status update" },
+      { status: 400 }
+    );
+  }
+
+  const existing = await prisma.dmLog.findFirst({
+    where: { id: body.id, workspaceId },
+    select: { id: true, automationId: true, commenterId: true },
+  });
+  if (!existing) {
+    return NextResponse.json(
+      { success: false, error: "Log not found" },
+      { status: 404 }
+    );
+  }
+
+  await prisma.dmLog.updateMany({
+    where: {
+      workspaceId,
+      automationId: existing.automationId,
+      commenterId: existing.commenterId,
+    },
+    data: { crmStatus: body.crmStatus as CrmStatus },
+  });
+
+  return NextResponse.json({ success: true });
 }
