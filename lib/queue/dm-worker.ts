@@ -780,10 +780,10 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
         context: accessToken,
         recipientId: commenterId,
       });
-      sendFollowPrompt =
-        accessToken.provider === "ZERNIO"
-          ? alreadyFollows === false
-          : alreadyFollows !== true;
+      // Always prompt unless follow is positively confirmed (`true`).
+      // On first contact Zernio often returns `null` (`consent_required`),
+      // which previously bypassed the follow gate completely.
+      sendFollowPrompt = alreadyFollows !== true;
     }
 
     let claimed;
@@ -1218,7 +1218,11 @@ async function processPostback(job: Job<ProcessPostbackJob>): Promise<void> {
     // "User consent is required", i.e. null), so failing open here handed the
     // link to anyone who read the opening DM and waited, follower or not.
     if (fallback && follows !== true) return;
-    if (follows === false) {
+    // On an opening-DM tap, a `null` (`consent_required`) status must ALSO
+    // route to the follow prompt rather than handing out the reveal directly.
+    // Only after the user explicitly taps the follow prompt's "I'm following"
+    // button do we allow `null` to fail-open so real followers are never stuck.
+    if (follows === false || (fromOpeningDm && follows !== true)) {
       if (fallback) return;
 
       // A tap on an opening-DM button is not a claim to follow — most people
@@ -1675,10 +1679,7 @@ async function processMessage(job: Job<ProcessMessageJob>): Promise<void> {
         context: accessToken,
         recipientId: senderId,
       });
-      sendFollowPrompt =
-        accessToken.provider === "ZERNIO"
-          ? follows === false
-          : follows !== true;
+      sendFollowPrompt = follows !== true;
     }
 
     const usage = await reserveWorkspaceDMSend(automation.workspaceId);
