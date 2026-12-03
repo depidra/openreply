@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import type { AccountOption } from "@/components/account-select";
 import { ZernioConnection } from "@/components/zernio-connection";
 import { InstagramConnectNotice } from "@/components/instagram-connect-notice";
+import TestAccountsCard from "@/components/test-accounts-card";
 
 interface SettingsData {
   workspace: {
@@ -331,6 +332,8 @@ export default function SettingsPage() {
           </form>
         )}
       </section>
+
+      <TestAccountsCard />
 
       <section className="panel rounded p-4 sm:p-6">
         <h2 className="text-base font-semibold mb-6">{t("Usage")}</h2>

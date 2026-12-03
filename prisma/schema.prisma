@@ -72,8 +72,9 @@ model Workspace {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  usagePeriodStart  DateTime @default(now())
-  dmsSentThisPeriod Int      @default(0)
+  usagePeriodStart        DateTime @default(now())
+  dmsSentThisPeriod       Int      @default(0)
+  bypassCooldownUsernames String[] @default([])
 
   zernioConnection  ZernioConnection?
   members           WorkspaceMember[]

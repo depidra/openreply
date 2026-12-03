@@ -98,11 +98,36 @@ function parseMenuButtons(raw: unknown): PostbackButton[] {
 }
 
 async function hasRecentCampaignDm(
+  workspaceId: string,
   automationId: string,
   commenterId: string,
-  excludeCommentId: string
+  excludeCommentId: string,
+  commenterName?: string | null
 ): Promise<boolean> {
   if (USER_DM_COOLDOWN_MS <= 0 || !commenterId) return false;
+
+  // Test / whitelisted accounts bypass the 24h cooldown so the owner can test
+  // flows repeatedly without clearing logs.
+  let normalizedUser = commenterName?.replace(/^@+/, "").trim().toLowerCase();
+  if (!normalizedUser) {
+    const knownLog = await prisma.dmLog.findFirst({
+      where: { workspaceId, commenterId, commenterName: { not: null } },
+      select: { commenterName: true },
+      orderBy: { createdAt: "desc" },
+    });
+    normalizedUser = knownLog?.commenterName?.replace(/^@+/, "").trim().toLowerCase();
+  }
+  if (normalizedUser) {
+    const ws = await prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { bypassCooldownUsernames: true },
+    });
+    const bypassList = (ws?.bypassCooldownUsernames ?? []).map((u) =>
+      u.replace(/^@+/, "").trim().toLowerCase()
+    );
+    if (bypassList.includes(normalizedUser)) return false;
+  }
+
   const cutoff = new Date(Date.now() - USER_DM_COOLDOWN_MS);
   const recent = await prisma.dmLog.findFirst({
     where: {
@@ -564,7 +589,13 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
 
     if (
       needsDm &&
-      (await hasRecentCampaignDm(automation.id, commenterId, commentId))
+      (await hasRecentCampaignDm(
+        automation.workspaceId,
+        automation.id,
+        commenterId,
+        commentId,
+        commenterName
+      ))
     ) {
       await prisma.dmLog.upsert({
         where: {
@@ -1696,7 +1727,14 @@ async function processMessage(job: Job<ProcessMessageJob>): Promise<void> {
       continue;
     }
 
-    if (await hasRecentCampaignDm(automation.id, senderId, dedupeId)) {
+    if (
+      await hasRecentCampaignDm(
+        automation.workspaceId,
+        automation.id,
+        senderId,
+        dedupeId
+      )
+    ) {
       await prisma.dmLog.upsert({
         where: {
           automationId_commentId: {
