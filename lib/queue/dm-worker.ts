@@ -67,6 +67,35 @@ import { ZernioApiError } from "@/lib/zernio/client";
 
 const BACKOFF_DELAYS = [5 * 60 * 1000, 15 * 60 * 1000, 45 * 60 * 1000];
 
+// Prevent spamming the same user if they comment or DM the same campaign
+// keyword multiple times in a row. Configurable via USER_DM_COOLDOWN_HOURS
+// (default: 24 hours; set 0 to disable).
+const USER_DM_COOLDOWN_HOURS = Number(process.env.USER_DM_COOLDOWN_HOURS ?? 24);
+const USER_DM_COOLDOWN_MS =
+  Number.isFinite(USER_DM_COOLDOWN_HOURS) && USER_DM_COOLDOWN_HOURS > 0
+    ? USER_DM_COOLDOWN_HOURS * 60 * 60 * 1000
+    : 0;
+
+async function hasRecentCampaignDm(
+  automationId: string,
+  commenterId: string,
+  excludeCommentId: string
+): Promise<boolean> {
+  if (USER_DM_COOLDOWN_MS <= 0 || !commenterId) return false;
+  const cutoff = new Date(Date.now() - USER_DM_COOLDOWN_MS);
+  const recent = await prisma.dmLog.findFirst({
+    where: {
+      automationId,
+      commenterId,
+      commentId: { not: excludeCommentId },
+      status: "SENT",
+      dmSentAt: { gte: cutoff },
+    },
+    select: { id: true },
+  });
+  return Boolean(recent);
+}
+
 // How long to wait before re-checking a follow that came back false: one
 // delay per re-check, each counted from the previous check.
 //
@@ -479,6 +508,37 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
       !needsDm &&
       (alreadyPublicReplied || existingLog?.publicReplyDeliveryUnconfirmed || !automation.publicReplyEnabled)
     ) {
+      continue;
+    }
+
+    if (
+      needsDm &&
+      (await hasRecentCampaignDm(automation.id, commenterId, commentId))
+    ) {
+      await prisma.dmLog.upsert({
+        where: {
+          automationId_commentId: {
+            automationId: automation.id,
+            commentId,
+          },
+        },
+        create: {
+          workspaceId: automation.workspaceId,
+          automationId: automation.id,
+          instagramAccountId: automation.instagramAccountId,
+          commenterId,
+          commenterName,
+          commentText,
+          commentId,
+          matchedKeyword: matchResult.matchedKeyword,
+          status: "SKIPPED_DEDUP",
+          errorMessage: `Skipped duplicate DM: user already received this campaign within the last ${USER_DM_COOLDOWN_HOURS}h`,
+        },
+        update: {
+          status: "SKIPPED_DEDUP",
+          errorMessage: `Skipped duplicate DM: user already received this campaign within the last ${USER_DM_COOLDOWN_HOURS}h`,
+        },
+      });
       continue;
     }
 
@@ -1503,8 +1563,36 @@ async function processMessage(job: Job<ProcessMessageJob>): Promise<void> {
     if (
       existingLog?.status === "SENT" ||
       existingLog?.status === "SKIPPED_PLAN_LIMIT" ||
+      existingLog?.status === "SKIPPED_DEDUP" ||
       existingLog?.dmDeliveryUnconfirmed
     ) {
+      continue;
+    }
+
+    if (await hasRecentCampaignDm(automation.id, senderId, dedupeId)) {
+      await prisma.dmLog.upsert({
+        where: {
+          automationId_commentId: {
+            automationId: automation.id,
+            commentId: dedupeId,
+          },
+        },
+        create: {
+          workspaceId: automation.workspaceId,
+          automationId: automation.id,
+          instagramAccountId: automation.instagramAccountId,
+          commenterId: senderId,
+          commentText: messageText,
+          commentId: dedupeId,
+          matchedKeyword: matchResult.matchedKeyword,
+          status: "SKIPPED_DEDUP",
+          errorMessage: `Skipped duplicate DM: user already received this campaign within the last ${USER_DM_COOLDOWN_HOURS}h`,
+        },
+        update: {
+          status: "SKIPPED_DEDUP",
+          errorMessage: `Skipped duplicate DM: user already received this campaign within the last ${USER_DM_COOLDOWN_HOURS}h`,
+        },
+      });
       continue;
     }
 

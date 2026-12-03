@@ -58,6 +58,134 @@ interface LoadedCampaign {
   trackedLinks?: { destinationUrl: string; label?: string | null }[];
 }
 
+interface QuickTemplate {
+  id: string;
+  label: string;
+  subtitle: string;
+  name: string;
+  triggerScope: TriggerScope;
+  keywords: string;
+  dmTriggerEnabled: boolean;
+  publicReplyEnabled: boolean;
+  publicReplyMessages: string[];
+  openingDmEnabled: boolean;
+  openingDmMessage: string;
+  openingDmButtonLabel: string;
+  requireFollow: boolean;
+  followPromptMessage: string;
+  followPromptButtonLabel: string;
+  dmMessage: string;
+}
+
+const QUICK_TR_TEMPLATES: QuickTemplate[] = [
+  {
+    id: "lazer-fiyat",
+    label: "🔴 Köprüde Lazer (Fiyat + Takip Şartı)",
+    subtitle: "LAZER kelimesine 3 yorum yanıtı + karşılama DM + takip şartı + fiyat listesi",
+    name: "Boğaz Köprüsü Lazer Gösterisi",
+    triggerScope: "any",
+    keywords: "LAZER, lazer",
+    dmTriggerEnabled: true,
+    publicReplyEnabled: true,
+    publicReplyMessages: [
+      "Merhaba @{username} 🔴 Boğaz Köprüsü lazer gösterisi fiyat listesini DM kutunuza gönderdik, mesaj isteklerinizi kontrol edebilirsiniz ✨",
+      "Selam @{username} ✨ Köprüde lazer gösterisi detaylarını ve fiyatlarını DM'den ilettik, inceleyebilirsiniz!",
+      "@{username} merhaba 🔴 Boğaz Köprüsü lazer paketlerimizi DM kutunuza bıraktık, sorunuz olursa oradan yazabilirsiniz ✨",
+    ],
+    openingDmEnabled: true,
+    openingDmMessage:
+      "Merhaba {username} 👋 Boğaz Köprüsü'nde Kişiye Özel Lazer Gösterisi fiyat listemizi görmek için aşağıdaki butona dokunmanız yeterli 🔴✨",
+    openingDmButtonLabel: "Fiyat Listesini Gör",
+    requireFollow: true,
+    followPromptMessage:
+      "Merhaba {username} ✨ Fiyat listemizi görebilmek için önce @havaifisekzamani hesabımızı takip etmeniz gerekiyor. Takip ettikten sonra aşağıdaki butona dokunun, liste anında gelsin 🔴",
+    followPromptButtonLabel: "Takip Ediyorum",
+    dmMessage: `Merhaba {username} 👋
+
+🔴 Boğaz Köprüsü'nde Lazer Gösterisi Fiyat Listesi
+
+1️⃣ Köprüde Lazer - 900₺
+• İstediğiniz yazıyı lazerle köprüye yansıtıyoruz.
+• Profesyonel fotoğraf ve video çekimi yaparak size teslim ediyoruz.
+
+2️⃣ Fotoğraflı Köprüde Lazer - 1.300₺
+• Seçtiğiniz yazıyı lazerle köprüye yansıtıyoruz.
+• Ek olarak istediğiniz özel bir görseli de yansıtabiliyoruz.
+• Profesyonel fotoğraf ve video çekimi ile teslim ediyoruz.
+
+3️⃣ Drone Çekimli Köprüde Lazer - 1.500₺
+• Lazerle yazınızı köprüye yansıtıyoruz.
+• Drone ile çekilmiş profesyonel görüntülerle özel bir video klip hazırlıyoruz.
+
+📌 Sipariş Gönderim Saatleri: 21.00 - 01.00 (Programımıza göre değişiklik gösterebilir.)`,
+  },
+  {
+    id: "fisek-fiyat",
+    label: "🎆 Havai Fişek (Fiyat + Takip Şartı)",
+    subtitle: "FİŞEK kelimesine 3 yorum yanıtı + karşılama DM + takip şartı + fiyat listesi",
+    name: "Kişiye Özel Havai Fişek Gösterisi",
+    triggerScope: "any",
+    keywords: "FİŞEK, FISEK, HAVAİ FİŞEK",
+    dmTriggerEnabled: true,
+    publicReplyEnabled: true,
+    publicReplyMessages: [
+      "Merhaba @{username} 🎆 Kişiye özel havai fişek fiyat listemizi DM kutunuza gönderdik, mesaj isteklerinizi kontrol edebilirsiniz ✨",
+      "Selam @{username} ✨ Havai fişek gösterisi paket ve fiyatlarımızı DM'den ilettik, inceleyebilirsiniz 🎆",
+      "@{username} merhaba 🎆 Tüm havai fişek paketlerimizi DM kutunuza bıraktık, detaylar için oradan yazabilirsiniz ✨",
+    ],
+    openingDmEnabled: true,
+    openingDmMessage:
+      "Merhaba {username} 👋 Kişiye Özel Havai Fişek Gösterisi fiyat listemizi görmek için aşağıdaki butona dokunmanız yeterli 🎆✨",
+    openingDmButtonLabel: "Fiyat Listesini Gör",
+    requireFollow: true,
+    followPromptMessage:
+      "Merhaba {username} ✨ Fiyat listemizi görebilmek için önce @havaifisekzamani hesabımızı takip etmeniz gerekiyor. Takip ettikten sonra aşağıdaki butona dokunun, liste anında gelsin 🎆",
+    followPromptButtonLabel: "Takip Ediyorum",
+    dmMessage: `Merhaba {username} 👋
+
+🎆 Havai Fişek Fiyat Listesi
+
+📌 İstediğiniz Yazı Yazılı Havai Fişek Gösterisi – 600 TL
+➡️ Seni seviyorum mesajları, romantik cümleler veya notlar. Şarkı eklenebilir.
+
+📌 Seslendirmeli Havai Fişek Gösterisi – 700 TL
+➡️ Özel seslendirme ile hazırlanır. Şarkı eklenebilir.
+
+📌 📸 Fotoğraflı Havai Fişek Gösterisi – 800 TL
+➡️ Seçtiğiniz fotoğraf, havai fişek gösterisi ile birleşerek parlayan bir anıya dönüşüyor!
+
+✨ Ekstra Özellikler:
+🚀 Hızlı Teslimat (2-3 Saat): +100 TL
+❤️ Tarih ve Kalp Sembolü: +50 TL
+📝 Ekstra Kelime: +50 TL
+
+💬 Videolar tamamen kişiselleştirilebilir. Hayalinizdeki gösteriyi oluşturmak için bizimle iletişime geçin!`,
+  },
+  {
+    id: "genel-bilgi",
+    label: "✨ Genel Hızlı Bilgi (Tüm Reels'ler)",
+    subtitle: "FİYAT / BİLGİ yorumlarına 3 farklı {username} yanıtı + doğrudan DM",
+    name: "Genel Bilgi & Fiyat Karşılama",
+    triggerScope: "any",
+    keywords: "FİYAT, FIYAT, BİLGİ, BILGI",
+    dmTriggerEnabled: false,
+    publicReplyEnabled: true,
+    publicReplyMessages: [
+      "Merhaba @{username} ✨ Detaylı bilgileri DM kutunuza gönderdik, mesaj isteklerinizi kontrol edebilirsiniz!",
+      "Selam @{username} 👋 Tüm paket ve fiyat bilgilerimizi DM'den ilettik ✨",
+      "@{username} merhaba ✨ Detayları DM'den paylaştık, aklınıza takılan her şeyi oradan sorabilirsiniz!",
+    ],
+    openingDmEnabled: false,
+    openingDmMessage: "",
+    openingDmButtonLabel: "Detayları Gör",
+    requireFollow: false,
+    followPromptMessage: "",
+    followPromptButtonLabel: "Takip Ediyorum",
+    dmMessage:
+      "Merhaba {username} 👋 İlginiz için teşekkür ederiz! Hangi gösterimizle ilgileniyorsunuz?\n\n🔴 Boğaz Köprüsü Lazer Gösterisi için: LAZER\n🎆 Kişiye Özel Havai Fişek için: FİŞEK\n\nyazmanız yeterli, fiyat listesi anında iletilir ✨",
+  },
+];
+
 interface CampaignBuilderProps {
   mode: "new" | "edit";
   campaignId?: string;
@@ -173,14 +301,14 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   const [dmMessage, setDmMessage] = useState("");
   const [linkOpen, setLinkOpen] = useState(false);
   const [trackedDestinationUrl, setTrackedDestinationUrl] = useState("");
-  const [linkButtonLabel, setLinkButtonLabel] = useState("Open link");
+  const [linkButtonLabel, setLinkButtonLabel] = useState("Linki Aç");
   const [secondLinkOpen, setSecondLinkOpen] = useState(false);
   const [secondaryDestinationUrl, setSecondaryDestinationUrl] = useState("");
-  const [secondaryButtonLabel, setSecondaryButtonLabel] = useState("Open link");
+  const [secondaryButtonLabel, setSecondaryButtonLabel] = useState("Linki Aç");
   const [requireFollow, setRequireFollow] = useState(false);
   const [followPromptMessage, setFollowPromptMessage] = useState("");
   const [followPromptButtonLabel, setFollowPromptButtonLabel] =
-    useState("i'm following");
+    useState("Takip Ediyorum");
   const [followUpEnabled, setFollowUpEnabled] = useState(false);
   const [followUpMessage, setFollowUpMessage] = useState("");
   const [followUpDelayMinutes, setFollowUpDelayMinutes] = useState(0);
@@ -510,6 +638,24 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
     }
   }
 
+  function applyQuickTemplate(tpl: QuickTemplate) {
+    setError(null);
+    setName(tpl.name);
+    setTriggerScope(tpl.triggerScope);
+    setMatchMode("specific");
+    setKeywordText(tpl.keywords);
+    setDmTriggerEnabled(tpl.dmTriggerEnabled);
+    setPublicReplyEnabled(tpl.publicReplyEnabled);
+    setPublicReplyMessages(tpl.publicReplyMessages);
+    setOpeningDmEnabled(tpl.openingDmEnabled);
+    setOpeningDmMessage(tpl.openingDmMessage);
+    setOpeningDmButtonLabel(tpl.openingDmButtonLabel);
+    setRequireFollow(tpl.requireFollow);
+    setFollowPromptMessage(tpl.followPromptMessage);
+    setFollowPromptButtonLabel(tpl.followPromptButtonLabel);
+    setDmMessage(tpl.dmMessage);
+  }
+
   // Skip the current imported row without saving a campaign for it, advancing
   // to the next one (or finishing the import if it was the last).
   function skipRow() {
@@ -639,6 +785,31 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
         {error && (
           <div className="rounded border border-error/20 bg-error/10 p-3 text-sm text-error">
             {error}
+          </div>
+        )}
+
+        {mode === "new" && !importQueue && (
+          <div className="space-y-2 rounded-lg border border-border bg-surface/60 p-3">
+            <p className="text-xs font-semibold text-foreground">
+              Hazır Türkçe Şablonlar (Tek Tıkla Doldur)
+            </p>
+            <div className="space-y-1.5">
+              {QUICK_TR_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => applyQuickTemplate(tpl)}
+                  className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-left transition-colors hover:border-accent/60 hover:bg-accent/5"
+                >
+                  <div className="text-xs font-medium text-foreground">
+                    {tpl.label}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-muted">
+                    {tpl.subtitle}
+                  </div>
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
