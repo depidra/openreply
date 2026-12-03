@@ -2,6 +2,7 @@ import { createDMWorker } from "@/lib/queue/dm-worker";
 import { recordWorkerHeartbeat } from "@/lib/ops/worker-health";
 import { reconcileComments } from "@/lib/polling/comment-reconciler";
 import { attachPendingNextReels } from "@/lib/automation/attach-next-reel";
+import http from "node:http";
 import os from "node:os";
 
 const worker = createDMWorker();
@@ -14,6 +15,22 @@ const POLL_INTERVAL_MS = Number(
 );
 
 console.log("[DM Worker] Started");
+
+// Optional HTTP health endpoint when hosted on platforms that expect a bound PORT
+// (e.g. Render / Koyeb free web services). Stays disabled when PORT is unset.
+const healthPort = Number(process.env.PORT || 0);
+const healthServer = healthPort
+  ? http.createServer((_req, res) => {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ status: "ok", startedAt }));
+    })
+  : null;
+
+if (healthServer) {
+  healthServer.listen(healthPort, "0.0.0.0", () => {
+    console.log(`[DM Worker] Health server listening on :${healthPort}`);
+  });
+}
 
 async function heartbeat() {
   try {
@@ -52,6 +69,7 @@ async function shutdown(signal: string) {
   console.log(`[DM Worker] ${signal} received, closing worker`);
   clearInterval(heartbeatTimer);
   clearInterval(pollTimer);
+  healthServer?.close();
   await worker.close();
   process.exit(0);
 }
