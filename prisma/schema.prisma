@@ -282,8 +282,10 @@ model DmLog {
   commenterName String?
   commentText   String
   commentId     String
+  mediaId       String?
   matchedKeyword String?
   status        DmStatus @default(PENDING)
+  followState   FollowState @default(UNKNOWN)
   attempts      Int      @default(0)
   dmSentAt      DateTime?
   errorMessage  String?
@@ -308,6 +310,8 @@ model DmLog {
   @@index([automationId])
   @@index([instagramAccountId])
   @@index([status])
+  @@index([followState])
+  @@index([mediaId])
 }
 
 // Legacy reconciliation model; currently unwired. Runtime code does not read
@@ -418,6 +422,13 @@ enum WorkspaceInvitationStatus {
   ACCEPTED
   REVOKED
   EXPIRED
+}
+
+enum FollowState {
+  UNKNOWN
+  ALREADY_FOLLOWING
+  NOT_FOLLOWING
+  CONVERTED_FROM_DM
 }
 
 enum DmStatus {

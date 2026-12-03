@@ -76,7 +76,7 @@ export async function sendDailySummaryEmail(options?: {
         ...whereWorkspace,
         createdAt: { gte: start, lte: end },
       },
-      select: { automationId: true, status: true },
+      select: { automationId: true, status: true, followState: true, commenterId: true },
     }),
     prisma.linkClick.findMany({
       where: {
@@ -90,6 +90,7 @@ export async function sendDailySummaryEmail(options?: {
   let totalSent = 0;
   let totalSkipped = 0;
   let totalFailed = 0;
+  const convertedUsers = new Set<string>();
   const totalClicks = clicks.length;
 
   const byCampaign = new Map<string, { sent: number; skipped: number; failed: number; clicks: number }>();
@@ -98,6 +99,9 @@ export async function sendDailySummaryEmail(options?: {
   }
 
   for (const log of logs) {
+    if (log.followState === "CONVERTED_FROM_DM") {
+      convertedUsers.add(log.commenterId);
+    }
     const row = byCampaign.get(log.automationId) ?? { sent: 0, skipped: 0, failed: 0, clicks: 0 };
     if (log.status === "SENT") {
       row.sent += 1;
@@ -147,13 +151,13 @@ export async function sendDailySummaryEmail(options?: {
           <div style="font-size:24px;font-weight:700;">${totalSent}</div>
           <div style="font-size:12px;color:#555;">Gönderilen DM</div>
         </div>
+        <div style="flex:1;background:#ecfdf5;border-radius:8px;padding:12px;text-align:center;">
+          <div style="font-size:24px;font-weight:700;color:#059669;">+${convertedUsers.size}</div>
+          <div style="font-size:12px;color:#065f46;">DM'den Yeni Takipçi</div>
+        </div>
         <div style="flex:1;background:#f4f4f5;border-radius:8px;padding:12px;text-align:center;">
           <div style="font-size:24px;font-weight:700;">${totalClicks}</div>
           <div style="font-size:12px;color:#555;">WhatsApp / Link Tıklama</div>
-        </div>
-        <div style="flex:1;background:#f4f4f5;border-radius:8px;padding:12px;text-align:center;">
-          <div style="font-size:24px;font-weight:700;">${totalSkipped}</div>
-          <div style="font-size:12px;color:#555;">Tekrar / Atlanan</div>
         </div>
       </div>
       <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:20px;">

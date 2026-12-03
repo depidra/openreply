@@ -610,11 +610,11 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
         workspaceId: automation.workspaceId,
         automationId: automation.id,
         instagramAccountId: automation.instagramAccountId,
-        commenterId, commenterName, commentText, commentId,
+        commenterId, commenterName, commentText, commentId, mediaId,
         matchedKeyword: matchResult.matchedKeyword,
         status: "PENDING",
       },
-      update: {},
+      update: { mediaId },
     });
 
     // Public reply leg — decoupled from the DM and posted first so a DM failure
@@ -902,6 +902,11 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
       }
 
       delivered = true;
+      const commentFollowState = sendFollowPrompt
+        ? "NOT_FOLLOWING"
+        : automation.requireFollow && !useOpeningDm
+          ? "ALREADY_FOLLOWING"
+          : "UNKNOWN";
       await prisma.dmLog.update({
         where: {
           automationId_commentId: {
@@ -914,6 +919,8 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
           dmSentAt: new Date(),
           dmDeliveryUnconfirmed: false,
           errorMessage: null,
+          mediaId,
+          followState: commentFollowState,
         },
       });
       // The account can still open conversations: start the refusal count again.
@@ -1208,6 +1215,12 @@ async function processPostback(job: Job<ProcessPostbackJob>): Promise<void> {
   // be bypassable by just reading the DM and waiting. On a tap, following or
   // unverifiable (null) falls through and delivers the link — fail-open so a
   // real follower is never trapped.
+  let resolvedPostbackFollowState:
+    | "UNKNOWN"
+    | "ALREADY_FOLLOWING"
+    | "NOT_FOLLOWING"
+    | "CONVERTED_FROM_DM" = "UNKNOWN";
+
   if ((isFollowCheck || fallback) && automation.requireFollow) {
     const follows = await getUserFollowStatus({
       context: accessToken,
@@ -1313,6 +1326,17 @@ async function processPostback(job: Job<ProcessPostbackJob>): Promise<void> {
               payload: `followcheck:${automation.id}`,
             }),
         });
+        // Mark the user's logs for this campaign as NOT_FOLLOWING until they convert.
+        await prisma.dmLog
+          .updateMany({
+            where: {
+              automationId: automation.id,
+              commenterId: userId,
+              followState: { in: ["UNKNOWN", "NOT_FOLLOWING"] },
+            },
+            data: { followState: "NOT_FOLLOWING" },
+          })
+          .catch(() => {});
       } catch (error) {
         console.log(
           "[DM Worker] Failed to re-send follow prompt:",
@@ -1320,6 +1344,21 @@ async function processPostback(job: Job<ProcessPostbackJob>): Promise<void> {
         );
       }
       return;
+    }
+
+    if (follows === true) {
+      const priorNotFollowing = await prisma.dmLog.findFirst({
+        where: {
+          automationId: automation.id,
+          commenterId: userId,
+          followState: "NOT_FOLLOWING",
+        },
+        select: { id: true },
+      });
+      resolvedPostbackFollowState =
+        priorNotFollowing || !fromOpeningDm
+          ? "CONVERTED_FROM_DM"
+          : "ALREADY_FOLLOWING";
     }
   }
 
@@ -1405,10 +1444,29 @@ async function processPostback(job: Job<ProcessPostbackJob>): Promise<void> {
         commentText: "(button tap)",
         commentId: dedupeId,
         status: "SENT",
+        followState: resolvedPostbackFollowState,
         dmSentAt: new Date(),
       },
-      update: { status: "SENT", dmSentAt: new Date(), errorMessage: null },
+      update: {
+        status: "SENT",
+        followState: resolvedPostbackFollowState,
+        dmSentAt: new Date(),
+        errorMessage: null,
+      },
     });
+    if (resolvedPostbackFollowState !== "UNKNOWN") {
+      await prisma.dmLog
+        .updateMany({
+          where: {
+            automationId: automation.id,
+            commenterId: userId,
+            commentId: { not: dedupeId },
+            followState: { in: ["UNKNOWN", "NOT_FOLLOWING"] },
+          },
+          data: { followState: resolvedPostbackFollowState },
+        })
+        .catch(() => {});
+    }
   } catch (originalError) {
     const error = classifySendError(originalError);
     if (isConfirmedSendRejection(error)) await releaseWorkspaceDMReservation(
