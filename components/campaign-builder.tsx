@@ -75,13 +75,15 @@ interface QuickTemplate {
   followPromptMessage: string;
   followPromptButtonLabel: string;
   dmMessage: string;
+  whatsappUrl: string;
+  linkButtonLabel: string;
 }
 
 const QUICK_TR_TEMPLATES: QuickTemplate[] = [
   {
     id: "lazer-fiyat",
     label: "🔴 Köprüde Lazer (Fiyat + Takip Şartı)",
-    subtitle: "LAZER kelimesine 3 yorum yanıtı + karşılama DM + takip şartı + fiyat listesi",
+    subtitle: "LAZER kelimesine 3 yorum yanıtı + karşılama DM + takip şartı + WhatsApp",
     name: "Boğaz Köprüsü Lazer Gösterisi",
     triggerScope: "any",
     keywords: "LAZER, lazer",
@@ -117,12 +119,16 @@ const QUICK_TR_TEMPLATES: QuickTemplate[] = [
 • Lazerle yazınızı köprüye yansıtıyoruz.
 • Drone ile çekilmiş profesyonel görüntülerle özel bir video klip hazırlıyoruz.
 
-📌 Sipariş Gönderim Saatleri: 21.00 - 01.00 (Programımıza göre değişiklik gösterebilir.)`,
+📌 Sipariş Gönderim Saatleri: 21.00 - 01.00 (Programımıza göre değişiklik gösterebilir.)
+💬 Detaylı bilgi ve sipariş için aşağıdaki butondan WhatsApp'a yazabilirsiniz!`,
+    whatsappUrl:
+      "https://wa.me/905521737055?text=Merhaba%2C%20Bo%C4%9Faz%20K%C3%B6pr%C3%BCs%C3%BC%20Lazer%20G%C3%B6sterisi%20i%C3%A7in%20detayl%C4%B1%20bilgi%20ve%20sipari%C5%9F%20almak%20istiyorum.",
+    linkButtonLabel: "WhatsApp'tan Yazın",
   },
   {
     id: "fisek-fiyat",
     label: "🎆 Havai Fişek (Fiyat + Takip Şartı)",
-    subtitle: "FİŞEK kelimesine 3 yorum yanıtı + karşılama DM + takip şartı + fiyat listesi",
+    subtitle: "FİŞEK kelimesine 3 yorum yanıtı + karşılama DM + takip şartı + WhatsApp",
     name: "Kişiye Özel Havai Fişek Gösterisi",
     triggerScope: "any",
     keywords: "FİŞEK, FISEK, HAVAİ FİŞEK",
@@ -159,12 +165,15 @@ const QUICK_TR_TEMPLATES: QuickTemplate[] = [
 ❤️ Tarih ve Kalp Sembolü: +50 TL
 📝 Ekstra Kelime: +50 TL
 
-💬 Videolar tamamen kişiselleştirilebilir. Hayalinizdeki gösteriyi oluşturmak için bizimle iletişime geçin!`,
+💬 Detaylı bilgi ve sipariş için aşağıdaki butondan WhatsApp'a yazabilirsiniz!`,
+    whatsappUrl:
+      "https://wa.me/905521737055?text=Merhaba%2C%20Ki%C5%9Fiye%20%C3%96zel%20Havai%20Fi%C5%9Fek%20G%C3%B6sterisi%20i%C3%A7in%20detayl%C4%B1%20bilgi%20ve%20sipari%C5%9F%20almak%20istiyorum.",
+    linkButtonLabel: "WhatsApp'tan Yazın",
   },
   {
     id: "genel-bilgi",
     label: "✨ Genel Hızlı Bilgi (Tüm Reels'ler)",
-    subtitle: "FİYAT / BİLGİ yorumlarına 3 farklı {username} yanıtı + doğrudan DM",
+    subtitle: "FİYAT / BİLGİ yorumlarına 3 farklı {username} yanıtı + WhatsApp",
     name: "Genel Bilgi & Fiyat Karşılama",
     triggerScope: "any",
     keywords: "FİYAT, FIYAT, BİLGİ, BILGI",
@@ -182,7 +191,10 @@ const QUICK_TR_TEMPLATES: QuickTemplate[] = [
     followPromptMessage: "",
     followPromptButtonLabel: "Takip Ediyorum",
     dmMessage:
-      "Merhaba {username} 👋 İlginiz için teşekkür ederiz! Hangi gösterimizle ilgileniyorsunuz?\n\n🔴 Boğaz Köprüsü Lazer Gösterisi için: LAZER\n🎆 Kişiye Özel Havai Fişek için: FİŞEK\n\nyazmanız yeterli, fiyat listesi anında iletilir ✨",
+      "Merhaba {username} 👋 İlginiz için teşekkür ederiz! Hangi gösterimizle ilgileniyorsunuz?\n\n🔴 Boğaz Köprüsü Lazer Gösterisi için: LAZER\n🎆 Kişiye Özel Havai Fişek için: FİŞEK\n\nyazabilir ya da doğrudan aşağıdaki butondan WhatsApp'a yazabilirsiniz ✨",
+    whatsappUrl:
+      "https://wa.me/905521737055?text=Merhaba%2C%20g%C3%B6sterileriniz%20hakk%C4%B1nda%20detayl%C4%B1%20bilgi%20almak%20istiyorum.",
+    linkButtonLabel: "WhatsApp'tan Yazın",
   },
 ];
 
@@ -654,6 +666,9 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
     setFollowPromptMessage(tpl.followPromptMessage);
     setFollowPromptButtonLabel(tpl.followPromptButtonLabel);
     setDmMessage(tpl.dmMessage);
+    setLinkOpen(true);
+    setTrackedDestinationUrl(tpl.whatsappUrl);
+    setLinkButtonLabel(tpl.linkButtonLabel);
   }
 
   // Skip the current imported row without saving a campaign for it, advancing

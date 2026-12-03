@@ -110,7 +110,7 @@ async function hasRecentCampaignDm(
 // 17 s after it happened and `true` by ~68 s. An early check catches the fast
 // ones sooner; the last still covers the slow ones.
 const FOLLOW_RECHECK_DELAYS_MS = (
-  process.env.FOLLOW_RECHECK_DELAYS_MS ?? "20000,40000"
+  process.env.FOLLOW_RECHECK_DELAYS_MS ?? "5000,10000"
 )
   .split(",")
   .map(Number)
