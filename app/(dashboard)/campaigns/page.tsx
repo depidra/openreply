@@ -86,6 +86,21 @@ export default function CampaignsPage() {
   } | null>(null);
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [savedPresetNotice, setSavedPresetNotice] = useState<string | null>(null);
+  const [simCampaign, setSimCampaign] = useState<Campaign | null>(null);
+  const [simUsername, setSimUsername] = useState("ahmet_yilmaz");
+  const [simComment, setSimComment] = useState("");
+  const [simFollowing, setSimFollowing] = useState(false);
+  const [simLoading, setSimLoading] = useState(false);
+  const [simSteps, setSimSteps] = useState<
+    Array<{
+      stage: string;
+      status: "ok" | "blocked" | "info";
+      title: string;
+      body?: string;
+      buttons?: string[];
+    }>
+  >([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "paused">(
     "all"
@@ -280,6 +295,86 @@ export default function CampaignsPage() {
       else console.error("Duplicate failed:", data.error);
     } catch (err) {
       console.error("Failed to duplicate:", err);
+    }
+  }
+
+  async function saveAsTemplate(auto: Campaign) {
+    setMenuOpenId(null);
+    try {
+      const res = await fetch("/api/presets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          label: auto.name,
+          subtitle: `${auto.keywords.join(", ")} — kampanyadan kaydedildi`,
+          campaignName: auto.name,
+          triggerScope: auto.matchAnyPost
+            ? "any"
+            : auto.pendingNextReel
+              ? "next"
+              : "specific",
+          keywords: auto.keywords.join(", "),
+          dmTriggerEnabled: true,
+          publicReplyEnabled: auto.publicReplyEnabled,
+          publicReplyMessages:
+            auto.publicReplyMessages.length > 0
+              ? auto.publicReplyMessages
+              : auto.publicReplyMessage
+                ? [auto.publicReplyMessage]
+                : [],
+          openingDmEnabled: auto.openingDmEnabled,
+          openingDmMessage: auto.openingDmMessage ?? "",
+          openingDmButtonLabel:
+            auto.openingDmButtonLabel ?? "Fiyat Listesini Gör",
+          requireFollow: auto.requireFollow,
+          followPromptMessage: auto.followPromptMessage ?? "",
+          followPromptButtonLabel:
+            auto.followPromptButtonLabel ?? "Takip Ediyorum",
+          followUpEnabled: false,
+          followUpMessage: "",
+          followUpDelayMinutes: 45,
+          dmMessage: auto.dmMessage,
+          whatsappUrl: auto.trackedLinks[0]?.destinationUrl ?? "",
+          linkButtonLabel:
+            auto.trackedLinks[0]?.label ?? "WhatsApp'tan Yazın",
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSavedPresetNotice(`💾 "${auto.name}" Şablonlarım sayfasına kaydedildi!`);
+        window.setTimeout(() => setSavedPresetNotice(null), 4000);
+      }
+    } catch (err) {
+      console.error("Failed to save as template:", err);
+    }
+  }
+
+  function openSimulator(auto: Campaign) {
+    setMenuOpenId(null);
+    setSimCampaign(auto);
+    setSimComment(auto.keywords[0] ?? "LAZER");
+    setSimSteps([]);
+  }
+
+  async function runSimulation(e: React.FormEvent) {
+    e.preventDefault();
+    if (!simCampaign) return;
+    setSimLoading(true);
+    try {
+      const res = await fetch("/api/automations/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          automationId: simCampaign.id,
+          username: simUsername,
+          commentText: simComment,
+          isFollowing: simFollowing,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) setSimSteps(data.data.steps ?? []);
+    } finally {
+      setSimLoading(false);
     }
   }
 
@@ -536,6 +631,14 @@ export default function CampaignsPage() {
                 className="ml-auto flex items-center gap-2"
                 onClick={(e) => e.stopPropagation()}
               >
+                {/* Simulator shortcut */}
+                <button
+                  type="button"
+                  onClick={() => openSimulator(auto)}
+                  className="shrink-0 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted transition-colors hover:border-accent/60 hover:text-foreground"
+                >
+                  🧪 Test Et
+                </button>
                 {/* Copy reel URL */}
                 {auto.postUrl && (
                   <button
@@ -585,6 +688,12 @@ export default function CampaignsPage() {
                         >
                           {t("Duplicate")}
                         </button>
+                        <button
+                          onClick={() => void saveAsTemplate(auto)}
+                          className="block w-full border-t border-border/50 px-3 py-2 text-left text-xs text-foreground hover:bg-surface-hover"
+                        >
+                          💾 Şablon Olarak Kaydet
+                        </button>
                         {accounts
                           .filter((acc) => acc.id !== auto.instagramAccountId)
                           .map((acc) => (
@@ -617,6 +726,122 @@ export default function CampaignsPage() {
           );
         })}
       </div>
+
+      {savedPresetNotice && (
+        <div className="fixed bottom-5 right-5 z-50 rounded-lg border border-accent/40 bg-surface px-4 py-2.5 text-xs font-medium text-foreground shadow-lg">
+          {savedPresetNotice}
+        </div>
+      )}
+
+      {/* Live Flow Simulator Modal */}
+      {simCampaign && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onClick={() => setSimCampaign(null)}
+        >
+          <div
+            className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">
+                  🕹️ Canlı Akış Simülatörü
+                </h2>
+                <p className="text-xs text-muted mt-0.5">{simCampaign.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSimCampaign(null)}
+                className="text-sm text-muted hover:text-foreground"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={runSimulation} className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs text-muted mb-1">
+                    Örnek Kullanıcı Adı
+                  </label>
+                  <input
+                    value={simUsername}
+                    onChange={(e) => setSimUsername(e.target.value)}
+                    className="w-full rounded border border-border bg-background px-3 py-1.5 text-xs text-foreground"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-muted mb-1">
+                    Örnek Yorum / DM Metni
+                  </label>
+                  <input
+                    value={simComment}
+                    onChange={(e) => setSimComment(e.target.value)}
+                    placeholder="Örn: LAZER veya yapay zeka lazer"
+                    className="w-full rounded border border-border bg-background px-3 py-1.5 text-xs text-foreground"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <label className="flex items-center gap-2 text-xs text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={simFollowing}
+                    onChange={(e) => setSimFollowing(e.target.checked)}
+                  />
+                  Bu kişi hesabımızı zaten takip ediyor
+                </label>
+                <button
+                  type="submit"
+                  disabled={simLoading}
+                  className="rounded bg-accent px-4 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+                >
+                  {simLoading ? "Test ediliyor..." : "Akışı Çalıştır"}
+                </button>
+              </div>
+            </form>
+
+            {simSteps.length > 0 && (
+              <div className="space-y-2.5 border-t border-border pt-3">
+                {simSteps.map((step, i) => (
+                  <div
+                    key={i}
+                    className={`rounded-lg border p-3 text-xs space-y-1.5 ${
+                      step.status === "blocked"
+                        ? "border-error/40 bg-error/10"
+                        : step.status === "info"
+                          ? "border-amber-500/30 bg-amber-500/5"
+                          : "border-emerald-500/30 bg-emerald-500/5"
+                    }`}
+                  >
+                    <div className="font-semibold text-foreground">
+                      {step.title}
+                    </div>
+                    {step.body && (
+                      <p className="whitespace-pre-wrap text-muted">
+                        {step.body}
+                      </p>
+                    )}
+                    {step.buttons && step.buttons.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {step.buttons.map((b, bi) => (
+                          <span
+                            key={bi}
+                            className="rounded-md border border-accent/40 bg-accent/10 px-2.5 py-1 text-[11px] font-medium text-accent"
+                          >
+                            {b}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Reel lightbox */}
       {playingVideo && (

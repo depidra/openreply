@@ -1,3 +1,4 @@
+import { Prisma } from "@/app/generated/prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentWorkspaceId } from "@/lib/auth";
@@ -24,6 +25,11 @@ import {
 // immediately), so never cache it at the route or CDN layer.
 export const dynamic = "force-dynamic";
 
+const menuButtonSchema = z.object({
+  title: z.string().min(1).max(20),
+  payload: z.string().min(1).max(200),
+});
+
 const createAutomationSchema = z
   .object({
     name: z.string().min(1).max(100),
@@ -37,6 +43,9 @@ const createAutomationSchema = z
     matchAnyWord: z.boolean().optional().default(false),
     dmTriggerEnabled: z.boolean().optional().default(false),
     dmMessage: z.string().min(1).max(1000),
+    dmMessageB: z.string().max(1000).optional().nullable(),
+    humanDelayEnabled: z.boolean().optional().default(false),
+    menuButtons: z.array(menuButtonSchema).max(3).optional().nullable(),
     openingDmEnabled: z.boolean().optional().default(false),
     openingDmMessage: z.string().max(1000).optional().nullable(),
     openingDmButtonLabel: z.string().max(64).optional().nullable(),
@@ -101,6 +110,9 @@ const updateAutomationSchema = z.object({
   matchAnyWord: z.boolean().optional(),
   dmTriggerEnabled: z.boolean().optional(),
   dmMessage: z.string().min(1).max(1000).optional(),
+  dmMessageB: z.string().max(1000).optional().nullable(),
+  humanDelayEnabled: z.boolean().optional(),
+  menuButtons: z.array(menuButtonSchema).max(3).optional().nullable(),
   openingDmEnabled: z.boolean().optional(),
   openingDmMessage: z.string().max(1000).optional().nullable(),
   openingDmButtonLabel: z.string().max(64).optional().nullable(),
@@ -385,6 +397,11 @@ export async function POST(request: NextRequest) {
       matchAnyWord,
       dmTriggerEnabled: parsed.data.dmTriggerEnabled,
       dmMessage: parsed.data.dmMessage,
+      dmMessageB: parsed.data.dmMessageB?.trim() || null,
+      humanDelayEnabled: parsed.data.humanDelayEnabled,
+      ...(parsed.data.menuButtons && parsed.data.menuButtons.length > 0
+        ? { menuButtons: parsed.data.menuButtons }
+        : {}),
       openingDmEnabled,
       openingDmMessage: openingDmEnabled
         ? parsed.data.openingDmMessage || null
@@ -542,13 +559,30 @@ export async function PATCH(request: NextRequest) {
     automationData.publicReplyMessage = null;
   }
 
+  if (automationData.dmMessageB !== undefined) {
+    automationData.dmMessageB = automationData.dmMessageB?.trim() || null;
+  }
+
+  const { menuButtons: rawMenuButtons, ...restAutomationData } = automationData;
+  const updatePayload = {
+    ...restAutomationData,
+    ...(rawMenuButtons !== undefined
+      ? {
+          menuButtons:
+            rawMenuButtons === null || rawMenuButtons.length === 0
+              ? Prisma.JsonNull
+              : rawMenuButtons,
+        }
+      : {}),
+  };
+
   // One transaction, so a save never lands half applied. Updating the campaign
   // first locks its row, which makes a second save of the same campaign wait
   // for this one before it reads the links.
   const updated = await prisma.$transaction(async (tx) => {
     const campaign = await tx.automation.update({
       where: { id: automationId },
-      data: automationData,
+      data: updatePayload,
     });
 
     await syncCampaignLinks(tx, {

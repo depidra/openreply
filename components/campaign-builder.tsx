@@ -42,6 +42,9 @@ interface LoadedCampaign {
   wholeWordMatch?: boolean;
   dmTriggerEnabled: boolean;
   dmMessage: string;
+  dmMessageB?: string | null;
+  humanDelayEnabled?: boolean;
+  menuButtons?: Array<{ title: string; payload: string }> | null;
   openingDmEnabled: boolean;
   openingDmMessage: string | null;
   openingDmButtonLabel: string | null;
@@ -203,6 +206,12 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   const [openingDmButtonLabel, setOpeningDmButtonLabel] = useState("");
 
   const [dmMessage, setDmMessage] = useState("");
+  const [abTestEnabled, setAbTestEnabled] = useState(false);
+  const [dmMessageB, setDmMessageB] = useState("");
+  const [humanDelayEnabled, setHumanDelayEnabled] = useState(false);
+  const [menuButtons, setMenuButtons] = useState<
+    Array<{ title: string; payload: string }>
+  >([]);
   const [linkOpen, setLinkOpen] = useState(false);
   const [trackedDestinationUrl, setTrackedDestinationUrl] = useState("");
   const [linkButtonLabel, setLinkButtonLabel] = useState("Linki Aç");
@@ -308,7 +317,11 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
         setOpeningDmMessage(c.openingDmMessage ?? "");
         setOpeningDmButtonLabel(c.openingDmButtonLabel ?? "");
         setDmMessage(c.dmMessage);
-        setLinkButtonLabel(c.linkButtonLabel ?? "Open link");
+        setDmMessageB(c.dmMessageB ?? "");
+        setAbTestEnabled(Boolean(c.dmMessageB?.trim()));
+        setHumanDelayEnabled(Boolean(c.humanDelayEnabled));
+        setMenuButtons(Array.isArray(c.menuButtons) ? c.menuButtons : []);
+        setLinkButtonLabel(c.linkButtonLabel ?? "Linki Aç");
         setIsActive(c.isActive);
         const link = c.trackedLinks?.[0]?.destinationUrl ?? "";
         setTrackedDestinationUrl(link);
@@ -446,6 +459,9 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
       wholeWordMatch,
       dmTriggerEnabled,
       dmMessage,
+      dmMessageB: abTestEnabled ? dmMessageB.trim() || null : null,
+      humanDelayEnabled,
+      ...(menuButtons.length > 0 ? { menuButtons } : {}),
       openingDmEnabled,
       openingDmMessage: openingDmEnabled ? openingDmMessage : null,
       openingDmButtonLabel: openingDmEnabled ? openingDmButtonLabel : null,
@@ -1006,6 +1022,92 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
               className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-zinc-500 focus:border-accent/40 focus:outline-none resize-none"
               maxLength={1000}
             />
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <span className="text-[11px] text-muted">Dinamik etiket ekle:</span>
+              {[
+                { token: "{username}", hint: "Kullanıcı adı" },
+                { token: "{saat_selami}", hint: "Günaydın/İyi akşamlar" },
+                { token: "{gosteri_durumu}", hint: "21-01 canlı gösteri" },
+                { token: "{gun}", hint: "Bugünün günü" },
+              ].map((v) => (
+                <button
+                  key={v.token}
+                  type="button"
+                  title={v.hint}
+                  onClick={() =>
+                    setDmMessage((cur) => (cur ? `${cur} ${v.token}` : v.token))
+                  }
+                  className="rounded border border-border bg-background px-2 py-0.5 text-[11px] font-mono text-foreground hover:border-accent"
+                >
+                  {v.token}
+                </button>
+              ))}
+            </div>
+            {menuButtons.length > 0 && (
+              <div className="mt-2 space-y-2 rounded-lg border border-accent/30 bg-accent/5 p-2.5">
+                <p className="text-xs font-semibold text-foreground">
+                  🎯 İnteraktif Menü Butonları (max 20 karakter)
+                </p>
+                {menuButtons.map((btn, idx) => (
+                  <input
+                    key={idx}
+                    value={btn.title}
+                    maxLength={20}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setMenuButtons((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, title: val } : item
+                        )
+                      );
+                    }}
+                    className="w-full rounded border border-border bg-background px-2.5 py-1.5 text-xs text-foreground focus:border-accent focus:outline-none"
+                  />
+                ))}
+              </div>
+            )}
+            <div className="mt-2 rounded-lg border border-border p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-foreground">
+                  🧪 A/B Testi (Alternatif Mesaj B)
+                </span>
+                <Toggle
+                  on={abTestEnabled}
+                  onToggle={() => setAbTestEnabled(!abTestEnabled)}
+                />
+              </div>
+              {abTestEnabled && (
+                <div className="space-y-1">
+                  <textarea
+                    value={dmMessageB}
+                    onChange={(e) => setDmMessageB(e.target.value)}
+                    placeholder="Müşterilerin yarısına gidecek alternatif B mesajını yazın..."
+                    rows={3}
+                    maxLength={1000}
+                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-zinc-500 focus:border-accent/40 focus:outline-none resize-none"
+                  />
+                  <p className="text-[11px] text-muted">
+                    Gelen müşterilerin %50&apos;sine A, %50&apos;sine B mesajı gider.
+                  </p>
+                </div>
+              )}
+            </div>
+            <div className="mt-2 rounded-lg border border-border p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-medium text-foreground">
+                    🐢 Organik İnsan Gecikmesi (10–35 sn)
+                  </span>
+                  <p className="text-[11px] text-muted">
+                    Bot gibi anında değil, rastgele 10–35 saniye bekleyip yanıtlar.
+                  </p>
+                </div>
+                <Toggle
+                  on={humanDelayEnabled}
+                  onToggle={() => setHumanDelayEnabled(!humanDelayEnabled)}
+                />
+              </div>
+            </div>
             {linkOpen ? (
               <div className="space-y-2">
                 <input

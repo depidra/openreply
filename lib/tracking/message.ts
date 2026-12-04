@@ -34,9 +34,84 @@ export function replaceUrlWithTrackedPlaceholder(
   return message.replace(withoutTrailingSlash, "{link}");
 }
 
+const TR_WEEKDAYS: Record<string, string> = {
+  Mon: "Pazartesi",
+  Tue: "Salı",
+  Wed: "Çarşamba",
+  Thu: "Perşembe",
+  Fri: "Cuma",
+  Sat: "Cumartesi",
+  Sun: "Pazar",
+};
+
+function getIstanbulContext(now = new Date()) {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Istanbul",
+      hour: "2-digit",
+      hour12: false,
+    }).format(now)
+  );
+  const weekdayShort = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Istanbul",
+    weekday: "short",
+  }).format(now);
+
+  const saatSelami =
+    hour >= 5 && hour < 12
+      ? "Günaydın"
+      : hour >= 12 && hour < 18
+        ? "İyi günler"
+        : hour >= 18 && hour < 23
+          ? "İyi akşamlar"
+          : "İyi geceler";
+
+  const isShowTime = hour >= 21 || hour === 0;
+  const gosteriDurumu = isShowTime
+    ? "🔴 Şu an canlı gösteri saatindeyiz! Bu geceye yer ayırtmak için hemen WhatsApp'tan yazabilirsiniz"
+    : "Bu akşam 21.00–01.00 programımız için şimdiden yerinizi ayırtabilirsiniz";
+
+  const gun = TR_WEEKDAYS[weekdayShort] ?? weekdayShort;
+
+  return { saatSelami, gosteriDurumu, gun };
+}
+
+export function applyDynamicVariables(
+  message: string,
+  commenterName?: string | null,
+  now = new Date()
+): string {
+  const { saatSelami, gosteriDurumu, gun } = getIstanbulContext(now);
+  return message
+    .replace(/\{username\}/gi, commenterName ?? "there")
+    .replace(/\{saat_selami\}/gi, saatSelami)
+    .replace(/\{gosteri_durumu\}/gi, gosteriDurumu)
+    .replace(/\{gun\}/gi, gun);
+}
+
 /**
- * Personalize {username} and strip the {link} token — used when the link is
- * delivered as a separate button rather than inline in the message text.
+ * Deterministic 50/50 A/B split per user so the same customer always sees the
+ * same variant if a retry runs, while traffic splits evenly across A and B.
+ */
+export function pickAbVariant(
+  dmMessage: string,
+  dmMessageB: string | null | undefined,
+  userId: string
+): { variant: "A" | "B"; message: string } {
+  const alt = dmMessageB?.trim();
+  if (!alt) return { variant: "A", message: dmMessage };
+  let hash = 0;
+  for (let i = 0; i < userId.length; i++) {
+    hash = (hash * 31 + userId.charCodeAt(i)) >>> 0;
+  }
+  return hash % 2 === 1
+    ? { variant: "B", message: alt }
+    : { variant: "A", message: dmMessage };
+}
+
+/**
+ * Personalize {username} + dynamic variables and strip the {link} token — used
+ * when the link is delivered as a separate button rather than inline text.
  */
 export function renderMessageWithoutLink({
   message,
@@ -45,8 +120,7 @@ export function renderMessageWithoutLink({
   message: string;
   commenterName?: string | null;
 }) {
-  return message
-    .replace(/\{username\}/gi, commenterName ?? "there")
+  return applyDynamicVariables(message, commenterName)
     .replace(/\s*\{link\}\s*/gi, " ")
     .trim();
 }
@@ -79,7 +153,7 @@ export function renderMessageWithTracking({
   baseUrl?: string;
   recipientToken?: string;
 }) {
-  let rendered = message.replace(/\{username\}/gi, commenterName ?? "there");
+  let rendered = applyDynamicVariables(message, commenterName);
   const primaryLink = trackedLinks?.[0];
 
   if (!primaryLink) return rendered;

@@ -238,7 +238,9 @@ model Automation {
   // keywords above. Independent of the post trigger — a DM has no media, so
   // postId / matchAnyPost do not apply to it.
   dmTriggerEnabled Boolean @default(false)
-  dmMessage      String
+  dmMessage            String
+  dmMessageB           String?
+  humanDelayEnabled    Boolean @default(false)
   openingDmEnabled     Boolean @default(false)
   openingDmMessage     String?
   openingDmButtonLabel String?
@@ -289,6 +291,7 @@ model DmLog {
   status        DmStatus @default(PENDING)
   followState   FollowState @default(UNKNOWN)
   crmStatus     CrmStatus @default(NEW)
+  abVariant     String?
   attempts      Int      @default(0)
   dmSentAt      DateTime?
   errorMessage  String?

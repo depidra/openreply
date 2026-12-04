@@ -63,6 +63,7 @@ import {
 import { recordWorkerAlert } from "@/lib/ops/worker-health";
 import {
   buildTrackedUrl,
+  pickAbVariant,
   renderMessageWithTracking,
   renderMessageWithoutLink,
 } from "@/lib/tracking/message";
@@ -287,6 +288,7 @@ function buildInlineLinkFallback(
 
 type RevealAutomation = {
   dmMessage: string;
+  dmMessageB?: string | null;
   linkButtonLabel: string | null;
   trackedLinks: WorkerTrackedLink[];
   instagramAccount: { instagramId: string };
@@ -310,13 +312,18 @@ async function sendRevealDirectMessage({
   commenterName: string | null;
   context: string;
 }): Promise<void> {
+  const { message: selectedMessage } = pickAbVariant(
+    automation.dmMessage,
+    automation.dmMessageB,
+    userId
+  );
   if (automation.trackedLinks.length === 0) {
     await sendDirectMessage({
       context: accessToken,
       instagramAccountId: automation.instagramAccount.instagramId,
       userId: userId,
       message: renderMessageWithTracking({
-        message: automation.dmMessage,
+        message: selectedMessage,
         commenterName,
         trackedLinks: automation.trackedLinks,
       }),
@@ -327,7 +334,7 @@ async function sendRevealDirectMessage({
   // Try button template first; if Meta rejects it, fall back to inline links.
   const bodyText =
     renderMessageWithoutLink({
-      message: automation.dmMessage,
+      message: selectedMessage,
       commenterName,
     }) || "Here's your link:";
   const recipientToken = hashRecipientId(userId);
@@ -881,8 +888,21 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
       await releaseWorkspaceDMReservation(automation.workspaceId, usage.periodStart);
       continue;
     }
+    if (automation.humanDelayEnabled && job.attemptsMade === 0) {
+      const delayMs = 10_000 + Math.floor(Math.random() * 25_000);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+
     let delivered = false;
     const menuButtons = parseMenuButtons(automation.menuButtons);
+    const abChoice = pickAbVariant(
+      automation.dmMessage,
+      automation.dmMessageB,
+      commenterId
+    );
+    const activeAbVariant = automation.dmMessageB?.trim()
+      ? abChoice.variant
+      : null;
     try {
       if (menuButtons.length > 0) {
         const menuText = renderMessageWithoutLink({
@@ -934,7 +954,7 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
         // Try button template first; if Meta rejects it, fall back to inline links.
         const bodyText =
           renderMessageWithoutLink({
-            message: automation.dmMessage,
+            message: abChoice.message,
             commenterName,
           }) || "Here's your link:";
         const buttons = buildLinkButtons(
@@ -983,7 +1003,7 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
         }
       } else {
         const dmMessage = renderMessageWithTracking({
-          message: automation.dmMessage,
+          message: abChoice.message,
           commenterName,
           trackedLinks: automation.trackedLinks,
           recipientToken: hashRecipientId(commenterId),
@@ -1017,6 +1037,7 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
           errorMessage: null,
           mediaId,
           followState: commentFollowState,
+          abVariant: activeAbVariant,
         },
       });
       // The account can still open conversations: start the refusal count again.
@@ -1524,6 +1545,9 @@ async function processPostback(job: Job<ProcessPostbackJob>): Promise<void> {
         },
       );
     }
+    const postbackAbVariant = automation.dmMessageB?.trim()
+      ? pickAbVariant(automation.dmMessage, automation.dmMessageB, userId).variant
+      : null;
     await prisma.dmLog.upsert({
       where: {
         automationId_commentId: {
@@ -1541,11 +1565,13 @@ async function processPostback(job: Job<ProcessPostbackJob>): Promise<void> {
         commentId: dedupeId,
         status: "SENT",
         followState: resolvedPostbackFollowState,
+        abVariant: postbackAbVariant,
         dmSentAt: new Date(),
       },
       update: {
         status: "SENT",
         followState: resolvedPostbackFollowState,
+        abVariant: postbackAbVariant,
         dmSentAt: new Date(),
         errorMessage: null,
       },
